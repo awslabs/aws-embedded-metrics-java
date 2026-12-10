@@ -380,10 +380,10 @@ class MetricsLoggerTest {
                 () -> logger.putMetric("test", 1, StorageResolution.HIGH));
     }
 
-    @Test
-    void setNamespace_setsNamespace() throws InvalidNamespaceException {
+    @ParameterizedTest
+    @ValueSource(strings = {"testNamespace", "test namespace", " test namespace "})
+    void setNamespace_setsNamespace(String namespace) throws InvalidNamespaceException {
 
-        String namespace = "testNamespace";
         logger.setNamespace(namespace);
         logger.flush();
 
@@ -391,7 +391,7 @@ class MetricsLoggerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "  ", "ṆẪⱮḖⱾⱣǞḈȄ"})
+    @ValueSource(strings = {"", "  ", "test\tnamespace", "test\nnamespace", "ṆẪⱮḖⱾⱣǞḈȄ"})
     void whenSetNamespace_withInvalidValue_thenThrowInvalidNamespaceException(String namespace) {
         EnvironmentProvider envProvider = mock(EnvironmentProvider.class);
         MetricsLogger logger = new MetricsLogger(envProvider);
@@ -399,10 +399,25 @@ class MetricsLoggerTest {
     }
 
     @Test
-    void whenSetNamespace_withNameTooLong_thenThrowInvalidNamespaceException() {
-        char[] longName = new char[Constants.MAX_NAMESPACE_LENGTH + 1];
-        Arrays.fill(longName, 'a');
-        String namespace = new String(longName);
+    void whenSetNamespace_with255Characters_thenAcceptIt() throws InvalidNamespaceException {
+        char[] name = new char[255];
+        Arrays.fill(name, 'a');
+        name[1] = ' ';
+        String namespace = new String(name);
+
+        logger.setNamespace(namespace);
+        logger.flush();
+
+        assertEquals(namespace, sink.getContext().getNamespace());
+    }
+
+    @ParameterizedTest
+    @ValueSource(chars = {'a', ' '})
+    void whenSetNamespace_with256Characters_thenThrowInvalidNamespaceException(char lastCharacter) {
+        char[] name = new char[256];
+        Arrays.fill(name, 'a');
+        name[name.length - 1] = lastCharacter;
+        String namespace = new String(name);
 
         assertThrows(InvalidNamespaceException.class, () -> logger.setNamespace(namespace));
     }
